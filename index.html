@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>SỰ BÉO PHÌ CỦA LỢN</title>
+<style>
+body {
+    margin: 0;
+    background: #222;
+    color: white;
+    text-align: center;
+    font-family: Arial;
+}
+canvas {
+    background: #333;
+    border: 3px solid white;
+}
+</style>
+</head>
+<body>
+
+<h1>🐷 SỰ BÉO PHÌ CỦA LỢN 💩</h1>
+<p>
+💰 <span id="money">200</span>$ |
+❤️ <span id="life">30</span> |
+⭐ Click phải tháp để nâng (30$)
+</p>
+<p>🗺️ Màn: <span id="stage">1</span> / 5</p>
+
+<canvas id="game" width="900" height="450"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let money = 200;
+let life = 20;
+let stage = 1;
+let gameOver = false;
+let victory = false;
+
+let towers = [];
+let enemies = [];
+let bullets = [];
+
+const BASE_DAMAGE = 15;
+
+// ===== LOAD ẢNH =====
+let images = {}, loaded = 0;
+["baocamlon","thinhtu","lai","si"].forEach(n=>{
+    images[n]=new Image();
+    images[n].src=n+".png";
+    images[n].onload=()=>{ if(++loaded===4) update(); }
+});
+
+// ===== QUÁI =====
+const enemyTypes = {
+    SI:{hp:30,speed:1.4,reward:10,img:"si"},
+    THINHTU:{hp:70,speed:0.9,reward:20,img:"thinhtu"},
+    LAI:{hp:220,speed:0.4,reward:50,img:"lai",boss:true}
+};
+
+// ===== SPAWN =====
+let spawnCount = 0;
+function spawnEnemy(){
+    if(gameOver||victory) return;
+    if(spawnCount >= stage * 6) return;
+
+    let type = Math.random()<0.15?"LAI":(Math.random()<0.5?"THINHTU":"SI");
+    enemies.push({
+        x:-80,
+        y:Math.random()*260+150,
+        type,
+        hp:enemyTypes[type].hp
+    });
+    spawnCount++;
+}
+
+setInterval(spawnEnemy, 2500);
+
+// ===== SKILL BOSS =====
+setInterval(()=>{
+    enemies.forEach(e=>{
+        if(e.type==="LAI"){
+            towers.forEach(t=>{
+                if(t.star>0) t.star--;
+            });
+        }
+    });
+},30000);
+
+// ===== XÂY THÁP =====
+canvas.addEventListener("click",e=>{
+    if(money<50||gameOver) return;
+    towers.push({
+        x:e.offsetX,
+        y:e.offsetY,
+        star:0,
+        cooldown:0
+    });
+    money-=50;
+});
+
+// ===== NÂNG SAO =====
+canvas.addEventListener("contextmenu",e=>{
+    e.preventDefault();
+    towers.forEach(t=>{
+        if(Math.hypot(t.x-e.offsetX,t.y-e.offsetY)<30){
+            if(t.star<5 && money>=30){
+                t.star++;
+                money-=30;
+            }
+        }
+    });
+});
+
+// ===== GAME LOOP =====
+function update(){
+if(gameOver||victory) return;
+ctx.clearRect(0,0,canvas.width,canvas.height);
+
+// ===== THÁP =====
+towers.forEach(t=>{
+    ctx.drawImage(images.baocamlon,t.x-20,t.y-20,40,50);
+    ctx.drawImage(images.baocamlon,t.x-20,t.y-55,40,50);
+    ctx.drawImage(images.baocamlon,t.x-20,t.y-90,40,50);
+
+    ctx.fillText("⭐".repeat(t.star),t.x-20,t.y-100);
+
+    if(t.cooldown<=0 && enemies[0]){
+        bullets.push({
+            x:t.x,y:t.y-60,
+            target:enemies[0],
+            dmg:BASE_DAMAGE+t.star*20
+        });
+        t.cooldown=50;
+    }
+    t.cooldown--;
+});
+
+// ===== ĐẠN =====
+bullets.forEach((b,i)=>{
+    if(!b.target) return;
+    let dx=b.target.x-b.x,dy=b.target.y-b.y;
+    let d=Math.hypot(dx,dy);
+    b.x+=dx/d*4;
+    b.y+=dy/d*4;
+    ctx.fillText("💩",b.x,b.y);
+    if(d<20){
+        b.target.hp-=b.dmg;
+        bullets.splice(i,1);
+    }
+});
+
+// ===== QUÁI =====
+enemies.forEach((e,i)=>{
+    let d=enemyTypes[e.type];
+    e.x+=d.speed;
+
+    ctx.fillText(e.type,e.x,e.y-80);
+    if(e.type==="LAI"){
+        ctx.font="bold 13px Arial";
+        ctx.fillStyle="red";
+        ctx.fillText("[chuppy chúa]",e.x-10,e.y-95);
+        ctx.fillStyle="white";
+    }
+
+    ctx.drawImage(images[d.img],e.x,e.y-70,60,70);
+    ctx.fillStyle="red";
+    ctx.fillRect(e.x,e.y+5,60*(e.hp/d.hp),5);
+    ctx.fillStyle="white";
+
+    if(e.x>canvas.width){
+        life--;
+        enemies.splice(i,1);
+        if(life<=0){
+            gameOver=true;
+            alert("GAME OVER 💀");
+        }
+    }
+
+    if(e.hp<=0){
+        money+=d.reward;
+        enemies.splice(i,1);
+    }
+});
+
+// ===== CHUYỂN MÀN =====
+if(spawnCount>=stage*6 && enemies.length===0){
+    if(stage===5){
+        victory=true;
+        alert("VICTORY 🎉");
+    }else{
+        stage++;
+        spawnCount=0;
+        document.getElementById("stage").innerText=stage;
+    }
+}
+
+document.getElementById("money").innerText=money;
+document.getElementById("life").innerText=life;
+
+requestAnimationFrame(update);
+}
+</script>
+</body>
+</html>
